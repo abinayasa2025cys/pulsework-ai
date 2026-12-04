@@ -8,8 +8,18 @@ function Settings() {
     email: ''
   })
 
+  const [profileImage, setProfileImage] = useState({
+    secure_url: '',
+    public_id: ''
+  })
+
+  const [selectedImage, setSelectedImage] = useState(null)
+  const [preview, setPreview] = useState('')
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -24,6 +34,11 @@ function Settings() {
         setUser({
           name: profile.name || '',
           email: profile.email || ''
+        })
+
+        setProfileImage(profile.profileImage || {
+          secure_url: '',
+          public_id: ''
         })
 
       } catch (err) {
@@ -47,6 +62,112 @@ function Settings() {
     })
   }
 
+  // Select profile image
+  const handleImageChange = (e) => {
+    const file = e.target.files[0]
+
+    setError('')
+    setSuccess('')
+
+    if (!file) return
+
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp'
+    ]
+
+    if (!allowedTypes.includes(file.type)) {
+      setError('Only JPG, JPEG, PNG and WEBP images are allowed.')
+      e.target.value = ''
+      return
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Image size must not exceed 2 MB.')
+      e.target.value = ''
+      return
+    }
+
+    setSelectedImage(file)
+    setPreview(URL.createObjectURL(file))
+  }
+
+  // Upload profile image to Cloudinary
+  const handleImageUpload = async () => {
+    if (!selectedImage) {
+      setError('Please select an image first.')
+      return
+    }
+
+    setUploading(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const formData = new FormData()
+
+      formData.append('profileImage', selectedImage)
+
+      const response = await API.post(
+        '/auth/profile/upload',
+        formData,
+        {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        }
+      )
+
+      const uploadedImage = response.data.profileImage
+
+      setProfileImage(uploadedImage)
+
+      setSelectedImage(null)
+      setPreview('')
+
+      setSuccess('Profile image uploaded successfully!')
+
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        'Failed to upload profile image.'
+      )
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  // Delete profile image
+  const handleImageDelete = async () => {
+    if (!window.confirm('Are you sure you want to delete your profile image?')) {
+      return
+    }
+
+    setError('')
+    setSuccess('')
+
+    try {
+      await API.delete('/auth/profile/delete-image')
+
+      setProfileImage({
+        secure_url: '',
+        public_id: ''
+      })
+
+      setSelectedImage(null)
+      setPreview('')
+
+      setSuccess('Profile image deleted successfully!')
+
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        'Failed to delete profile image.'
+      )
+    }
+  }
+
   // Update profile in MongoDB
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -64,11 +185,10 @@ function Settings() {
       const updatedUser = response.data.user || response.data
 
       setUser({
-        name: updatedUser.name,
-        email: updatedUser.email
+        name: updatedUser.name || '',
+        email: updatedUser.email || ''
       })
 
-      // Update locally stored user details
       localStorage.setItem('user', JSON.stringify(updatedUser))
 
       setSuccess('Profile updated successfully!')
@@ -120,6 +240,79 @@ function Settings() {
 
         </div>
 
+        {/* Profile Image Settings */}
+        <div className="bg-white p-8 rounded-2xl shadow-md mb-8">
+
+          <h2 className="text-xl font-bold text-[#455230] mb-2">
+            Profile Picture
+          </h2>
+
+          <p className="text-gray-500 mb-6">
+            Upload or change your account profile picture.
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+
+            {/* Image Preview */}
+            <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-[#9BA685] flex items-center justify-center bg-[#EBE8D8]">
+
+              {preview || profileImage.secure_url ? (
+                <img
+                  src={preview || profileImage.secure_url}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-4xl font-bold text-[#637545]">
+                  {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                </span>
+              )}
+
+            </div>
+
+            {/* Upload Controls */}
+            <div className="flex flex-col gap-3 w-full">
+
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp"
+                onChange={handleImageChange}
+                className="w-full text-sm text-gray-600"
+              />
+
+              <p className="text-xs text-gray-500">
+                JPG, JPEG, PNG or WEBP. Maximum size: 2 MB.
+              </p>
+
+              <div className="flex flex-wrap gap-3">
+
+                <button
+                  type="button"
+                  onClick={handleImageUpload}
+                  disabled={!selectedImage || uploading}
+                  className="bg-[#637545] text-white px-5 py-3 rounded-xl font-semibold hover:bg-[#455230] disabled:opacity-50"
+                >
+                  {uploading ? 'Uploading...' : 'Upload Image'}
+                </button>
+
+                {profileImage.secure_url && (
+                  <button
+                    type="button"
+                    onClick={handleImageDelete}
+                    className="bg-red-500 text-white px-5 py-3 rounded-xl font-semibold hover:bg-red-600"
+                  >
+                    Delete Image
+                  </button>
+                )}
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
         {/* Account Settings */}
         <div className="bg-white p-8 rounded-2xl shadow-md mb-8">
 
@@ -133,7 +326,6 @@ function Settings() {
 
           <form onSubmit={handleSubmit}>
 
-            {/* Name */}
             <div className="mb-5">
 
               <label className="block font-semibold text-[#455230] mb-2">
@@ -151,7 +343,6 @@ function Settings() {
 
             </div>
 
-            {/* Email */}
             <div className="mb-6">
 
               <label className="block font-semibold text-[#455230] mb-2">
@@ -168,20 +359,6 @@ function Settings() {
               />
 
             </div>
-
-            {/* Error */}
-            {error && (
-              <p className="text-red-600 mb-4">
-                {error}
-              </p>
-            )}
-
-            {/* Success */}
-            {success && (
-              <p className="text-green-700 mb-4">
-                {success}
-              </p>
-            )}
 
             <button
               type="submit"
@@ -225,10 +402,23 @@ function Settings() {
 
         </div>
 
+        {/* Error and Success Messages */}
+        {error && (
+          <p className="text-red-600 mt-6 font-medium">
+            {error}
+          </p>
+        )}
+
+        {success && (
+          <p className="text-green-700 mt-6 font-medium">
+            {success}
+          </p>
+        )}
+
       </div>
 
     </div>
   )
 }
 
-export default Settings
+export default Settings;

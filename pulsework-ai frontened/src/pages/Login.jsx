@@ -40,9 +40,14 @@ function Login() {
         password: data.password
       })
 
-      // Store authentication details
-      localStorage.setItem('token', response.data.token)
-      localStorage.setItem('user', JSON.stringify(response.data.user))
+      // JWT is automatically stored in an HTTP-only cookie
+      // No need to store the token in localStorage
+
+      // Store user details only
+      localStorage.setItem(
+        'user',
+        JSON.stringify(response.data.user)
+      )
 
       alert('Login Successful!')
 
@@ -157,4 +162,4 @@ function Login() {
   )
 }
 
-export default Login
+export default Login;

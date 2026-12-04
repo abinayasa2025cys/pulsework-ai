@@ -1,3 +1,5 @@
+const cookieParser = require('cookie-parser');
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 
@@ -20,6 +22,7 @@ const PORT = 5000;
 app.use(cors(corsConfig));
 app.use(helmetConfig);
 app.use(express.json());
+app.use(cookieParser());
 
 // Welcome route
 app.get('/', (req, res) => {

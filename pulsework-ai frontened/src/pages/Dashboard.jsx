@@ -1,14 +1,33 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import API from '../services/api'
 
 function Dashboard() {
+
+  const navigate = useNavigate()
 
   const [tasks, setTasks] = useState([])
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
+
+  // Logout Function
+  const handleLogout = async () => {
+    try {
+      await API.post('/auth/logout')
+
+      localStorage.removeItem('user')
+
+      alert('Logged out successfully!')
+
+      navigate('/login')
+
+    } catch (error) {
+      console.error('Logout error:', error)
+      alert('Unable to logout. Please try again.')
+    }
+  }
 
   // Fetch dashboard data from backend
   const fetchDashboardData = useCallback(async (showLoader = false) => {
@@ -147,20 +166,23 @@ function Dashboard() {
           >
             Employees
           </Link>
-         <Link
-  to="/settings"
-  className="block w-full text-left p-3 hover:bg-[#637545] rounded-lg"
->
-  Settings
-</Link>
+
+          <Link
+            to="/settings"
+            className="block w-full text-left p-3 hover:bg-[#637545] rounded-lg"
+          >
+            Settings
+          </Link>
+
         </nav>
 
-        <Link
-          to="/login"
-          className="block mt-20 p-3 hover:bg-[#637545] rounded-lg"
+        {/* LOGOUT BUTTON */}
+        <button
+          onClick={handleLogout}
+          className="block w-full text-left mt-20 p-3 hover:bg-[#637545] rounded-lg"
         >
           Logout
-        </Link>
+        </button>
 
       </aside>
 
